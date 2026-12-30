@@ -22,6 +22,7 @@ import {
   formatCountdown,
   initials,
   mergeAnonymousPollVotes,
+  resolveAllowCustomServer,
   roleLabel,
   safeParseJSON,
   statusLabel,
@@ -311,5 +312,17 @@ describe('db.ts scoping, base64 chunking, and markdown export', () => {
     assert.equal(c, 'srv_B:u1:stk_1700000_ab12');
     // Re-importing into the same scope is idempotent
     assert.equal(scopeStickerId('srv_A:u1', a), a);
+  });
+});
+
+describe('api.ts custom server lockdown policy', () => {
+  it('locks custom server UI/overrides in production builds while preserving local dev testing', () => {
+    assert.equal(resolveAllowCustomServer(undefined, false), false);
+    assert.equal(resolveAllowCustomServer('', false), false);
+    assert.equal(resolveAllowCustomServer(undefined, true), true);
+    assert.equal(resolveAllowCustomServer('true', false), true);
+    assert.equal(resolveAllowCustomServer('1', false), true);
+    assert.equal(resolveAllowCustomServer('false', true), false);
+    assert.equal(resolveAllowCustomServer('0', true), false);
   });
 });

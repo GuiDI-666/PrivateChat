@@ -321,3 +321,11 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
     return false;
   }
 }
+
+export function resolveAllowCustomServer(envFlag: unknown, isDev: boolean): boolean {
+  const raw = String(envFlag ?? '').trim().toLowerCase();
+  if (raw === 'true' || raw === '1') return true;
+  if (raw === 'false' || raw === '0') return false;
+  // 仅本地 dev 模式默认允许切换测试服务器；正式生产构建默认隐藏并锁定服务器地址
+  return Boolean(isDev);
+}

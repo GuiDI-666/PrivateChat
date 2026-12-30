@@ -277,7 +277,9 @@ class _AuthScreenState extends State<AuthScreen> {
                               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
                             ),
                             Text(
-                              '移动端 · V${AppConstants.appVersion} · ${app.serverUrl}',
+                              AppConstants.allowCustomServer
+                                  ? '本地测试 · V${AppConstants.appVersion} · ${app.serverUrl}'
+                                  : '移动端 · V${AppConstants.appVersion} · 与电脑端同步在线',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -288,11 +290,12 @@ class _AuthScreenState extends State<AuthScreen> {
                           ],
                         ),
                       ),
-                      IconButton(
-                        tooltip: '切换服务器地址',
-                        onPressed: _openServerDialog,
-                        icon: const Icon(Icons.dns_outlined, size: 22),
-                      ),
+                      if (AppConstants.allowCustomServer)
+                        IconButton(
+                          tooltip: '切换测试服务器地址',
+                          onPressed: _openServerDialog,
+                          icon: const Icon(Icons.dns_outlined, size: 22),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 16),

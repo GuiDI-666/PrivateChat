@@ -2,6 +2,7 @@
 param(
   [switch]$Debug,
   [switch]$SplitPerAbi,
+  [switch]$AllowCustomServer,
   [string]$ServerUrl = $env:PRIVATECHAT_SERVER_URL
 )
 $ErrorActionPreference = 'Stop'
@@ -45,6 +46,9 @@ if ($pubspec -match 'version:\s*([0-9]+\.[0-9]+\.[0-9]+)') {
 $argsList = @('build', 'apk', "--dart-define=APP_VERSION=$ver")
 if ($ServerUrl -and $ServerUrl.Trim()) {
   $argsList += "--dart-define=PRIVATECHAT_SERVER_URL=$($ServerUrl.Trim())"
+}
+if ($AllowCustomServer) {
+  $argsList += '--dart-define=ALLOW_CUSTOM_SERVER=true'
 }
 if ($Debug) {
   $argsList += '--debug'

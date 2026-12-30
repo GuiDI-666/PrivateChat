@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privatechat_mobile/core/constants.dart';
 import 'package:privatechat_mobile/core/utils.dart';
 import 'package:privatechat_mobile/services/api_client.dart';
 import 'package:privatechat_mobile/services/app_updater.dart';
@@ -45,6 +46,15 @@ void main() {
         ApiClient.sanitizeHeaderValue('中文设备名称'),
         'PrivateChat Mobile',
       );
+    });
+
+    test('AppConstants.resolveAllowCustomServer locks release builds while preserving local debug testing', () {
+      expect(AppConstants.resolveAllowCustomServer('', isDebugMode: false), isFalse);
+      expect(AppConstants.resolveAllowCustomServer('', isDebugMode: true), isTrue);
+      expect(AppConstants.resolveAllowCustomServer('true', isDebugMode: false), isTrue);
+      expect(AppConstants.resolveAllowCustomServer('1', isDebugMode: false), isTrue);
+      expect(AppConstants.resolveAllowCustomServer('false', isDebugMode: true), isFalse);
+      expect(AppConstants.resolveAllowCustomServer('0', isDebugMode: true), isFalse);
     });
   });
 

@@ -1,6 +1,6 @@
 [package]
 name = "privatechat-desktop"
-version = "3.16.2"
+version = "3.16.3"
 description = "PrivateChat PC Desktop Client"
 edition = "2021"
 

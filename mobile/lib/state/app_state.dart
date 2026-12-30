@@ -222,6 +222,9 @@ class AppState extends ChangeNotifier {
   String get serverUrl => api.baseUrl;
 
   Future<String?> updateServerUrl(String rawUrl) async {
+    if (!AppConstants.allowCustomServer) {
+      return '当前正式版客户端已锁定服务器地址';
+    }
     final trimmed = rawUrl.trim().replaceAll(RegExp(r'/+$'), '');
     final uri = Uri.tryParse(trimmed);
     if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https') || uri.host.isEmpty) {
@@ -259,7 +262,9 @@ class AppState extends ChangeNotifier {
       _ => ThemeMode.system,
     };
     serverInstanceId = prefs.getString(_kServerInstanceId) ?? '';
-    final savedServer = (prefs.getString(_kServerUrl) ?? '').trim();
+    final savedServer = AppConstants.allowCustomServer
+        ? (prefs.getString(_kServerUrl) ?? '').trim()
+        : '';
     final initialServer = savedServer.isNotEmpty ? savedServer : AppConstants.defaultServerUrl;
     final devModel = await NativeBridge.getDeviceModel();
     api.configure(baseUrl: initialServer, deviceName: devModel);

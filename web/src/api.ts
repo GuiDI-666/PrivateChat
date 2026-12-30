@@ -1,5 +1,5 @@
 import { isTauri } from './desktop';
-import { buildSafeAuthFileURL } from './utils';
+import { buildSafeAuthFileURL, resolveAllowCustomServer } from './utils';
 
 const TOKEN_KEY = 'pc_token';
 const SERVER_URL_KEY = 'pc_custom_server_url_v2';
@@ -12,6 +12,11 @@ export function setUnauthorizedHandler(fn: (() => void) | null) {
 
 export function getDefaultDesktopServer(): string {
   return DEFAULT_DESKTOP_SERVER;
+}
+
+export function isCustomServerAllowed(): boolean {
+  const env = (import.meta as any).env;
+  return resolveAllowCustomServer(env?.VITE_ALLOW_CUSTOM_SERVER, Boolean(env?.DEV));
 }
 
 export function normalizeServerURL(raw: string): string {
@@ -28,6 +33,7 @@ export function normalizeServerURL(raw: string): string {
 
 export function getServerBase(): string {
   if (!isTauri()) return '';
+  if (!isCustomServerAllowed()) return DEFAULT_DESKTOP_SERVER;
   try {
     const saved = localStorage.getItem(SERVER_URL_KEY) || '';
     const clean = normalizeServerURL(saved);
@@ -39,6 +45,9 @@ export function getServerBase(): string {
 }
 
 export function setServerBase(raw: string): string {
+  if (!isCustomServerAllowed()) {
+    throw new Error('当前正式版客户端已锁定服务器地址');
+  }
   const clean = normalizeServerURL(raw);
   if (!clean) {
     throw new Error('请输入合法的服务器地址（如 https://chat.example.com 或 http://127.0.0.1:8090）');

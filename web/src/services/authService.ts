@@ -4,6 +4,7 @@ import {
   getDefaultDesktopServer,
   getServerBase,
   getToken,
+  isCustomServerAllowed,
   resetServerBase,
   setServerBase,
   setToken,
@@ -29,6 +30,7 @@ export const authService = {
   setServerBase,
   resetServerBase,
   getDefaultDesktopServer,
+  isCustomServerAllowed,
   startLocalServer,
   isDesktop: isTauri,
 

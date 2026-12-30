@@ -47,7 +47,7 @@ interface AuthViewProps {
 }
 
 export const AuthView: React.FC<AuthViewProps> = ({
-  appVersion = '3.16.2',
+  appVersion = '3.16.3',
   initialAccount = '',
   notice,
   onDismissNotice,
@@ -71,6 +71,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const [loading, setLoading] = useState(false);
   const [switchingAccount, setSwitchingAccount] = useState('');
   const [savedAccounts, setSavedAccounts] = useState<SavedAccount[]>(() => loadSavedAccounts());
+  const allowCustomServer = isTauri() && authService.isCustomServerAllowed();
   const [serverEditorOpen, setServerEditorOpen] = useState(false);
   const [serverInput, setServerInput] = useState(() => authService.getServerBase());
   const [startingLocal, setStartingLocal] = useState(false);
@@ -268,7 +269,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            {isTauri() && (
+            {allowCustomServer && (
               <button
                 type="button"
                 onClick={() => {
@@ -276,8 +277,8 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   setServerEditorOpen((v) => !v);
                 }}
                 className="btn-ghost p-1.5"
-                title={`切换服务器地址（当前：${authService.getServerBase()}）`}
-                aria-label="切换服务器地址"
+                title={`本地测试切换服务器（当前：${authService.getServerBase()}）`}
+                aria-label="切换测试服务器地址"
                 aria-expanded={serverEditorOpen}
               >
                 <Server size={14} />
@@ -311,13 +312,13 @@ export const AuthView: React.FC<AuthViewProps> = ({
           </div>
         </div>
 
-        {isTauri() && serverEditorOpen && (
+        {allowCustomServer && serverEditorOpen && (
           <div
             className="rounded-xl p-3 mb-4 border space-y-2 text-xs"
             style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-subtle)' }}
           >
             <label htmlFor="auth-server-url" className="block font-medium">
-              自定义自托管服务器地址
+              本地测试服务器地址（仅开发/测试模式可用）
             </label>
             <input
               id="auth-server-url"
@@ -354,13 +355,13 @@ export const AuthView: React.FC<AuthViewProps> = ({
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5">
                 <AlertCircle size={14} className="shrink-0" />
-                无法连接到服务器{isTauri() ? `（${authService.getServerBase()}）` : ''}
+                无法连接到服务器{allowCustomServer ? `（${authService.getServerBase()}）` : '，请检查网络后重试'}
               </span>
               <button type="button" onClick={probe} className="btn-ghost py-0.5 px-2 text-[11px] shrink-0">
                 重试
               </button>
             </div>
-            {isTauri() && (
+            {allowCustomServer && (
               <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
