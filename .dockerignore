@@ -1,0 +1,17 @@
+.git
+.github
+data/
+geminiwork/
+docs/
+examples/
+mobile/
+src-tauri/
+web/node_modules/
+cmd/server/dist/
+*.exe
+*.apk
+*.aab
+*.log
+config.yaml
+.env
+.env.*

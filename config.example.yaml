@@ -1,0 +1,64 @@
+# PrivateChat V3.17.0 配置文件示例（复制为 config.yaml 按需修改；也可在桌面端「服主管理中心」在线调整）
+server_name: "PrivateChat"
+listen_addr: "127.0.0.1:8090"
+data_dir: "./data"
+
+# 留存策略（后台定时物理清理）
+msg_ttl_hours: 24         # 聊天消息存磁盘 24 小时后自动删除
+media_ttl_hours: 24       # 聊天图片/语音消息 24 小时后自动删除
+group_file_ttl_days: 7    # 群文件 7 天后自动删除
+cleanup_interval_secs: 60 # 后台过期清理扫描间隔（秒）
+
+# 配额与限制
+max_group_file_mb: 100    # 单个群文件上限 (MB)
+max_chat_media_mb: 15     # 单条图片/语音上限 (MB)
+max_group_quota_mb: 2048  # 单群文件总配额 (MB)
+max_online_users: 50      # 并发安全上限
+keep_releases: 3          # 自动保留最新 N 个客户端安装包版本（其余旧包与 .tmp/孤儿残留自动清理）
+
+# 注册与安全
+registration_mode: "invite"   # open(公开注册) | invite(邀请码注册) | closed(暂停注册)；首位注册用户自动成为服主
+allow_public_register: false  # 兼容旧配置（当 registration_mode 未显式设置时生效）
+enable_web_client: false      # 是否启用聊天网页端（默认关闭，仅允许 PrivateChat PC 桌面客户端接入）
+enable_bot_console: true      # 是否启用独立的机器人开放平台 Web 控制台（/bot-console，仅支持密钥登录，不受聊天网页端关闭影响）
+# bot_console_key: ""         # 可选：自定义全服机器人后台管理密钥（留空时首次启动自动生成并保存至 data/.bot-console-key）
+single_session: true          # 单端互斥登录：同一账号新登录自动挤下线旧会话与旧连接（设为 false 可允许多端并发）
+session_ttl_days: 30          # 登录会话有效期（天）
+recall_window_secs: 120       # 普通成员撤回消息时间窗（秒）；群主/管理员不受限制
+allow_external_webhook: true  # 是否允许群机器人调用外部 Webhook
+# 若机器人服务部署在本机或局域网内，强烈建议配置精确的 host:port 白名单（默认空，严格禁止内网/回环地址以防 SSRF）：
+# webhook_allow_hosts:
+#   - "127.0.0.1:18999"
+#   - "localhost:18999"
+# 若群主需要在群设置中接入本机/内网自托管大模型（如 Ollama / vLLM / One-API），请在此单独配置精确 host:port 白名单（与 Webhook 白名单严格隔离）：
+# llm_allow_hosts:
+#   - "127.0.0.1:11434"
+#   - "localhost:11434"
+# 可选群模块：自建 QQ 飞车补丁探测服务（留空默认不轮询）
+# qqspeed_patch_api_url: "http://127.0.0.1:3010/api/public/qqspeed-patches"
+# qqspeed_monitor_web_url: "https://monitor.example.com/qqspeed"
+qqspeed_poll_secs: 120        # 群模块检查新补丁间隔（秒，默认 120）
+# 如需允许特定浏览器域名跨域访问（携带凭证时请显式填写完整 Origin，不要使用通配符）：
+# cors_origins:
+#   - "https://chat.example.com"
+
+# 语音模式：sfu（推荐，内置 Go pion/webrtc 轻量音频 SFU） | mesh（浏览器 P2P Mesh）
+voice_mode: "sfu"
+# 云服务器部署语音时建议填写公网 IPv4，并在云安全组/防火墙放行对应的单端口 UDP + TCP（TCP 用于禁 UDP 网络自动回退）：
+# public_ip: "YOUR_SERVER_PUBLIC_IP"
+# voice_udp_port: 8091
+# voice_tcp_port: 8091
+# 或使用 UDP 端口段（未配置 voice_udp_port 时生效）：
+# voice_udp_port_min: 50000
+# voice_udp_port_max: 50100
+ice_servers:
+  - urls:
+      - "stun:stun.miwifi.com:3478"
+      - "stun:stun.qq.com:3478"
+      - "stun:stun.cloudflare.com:3478"
+      - "stun:stun.l.google.com:19302"
+  # 跨网对称 NAT 穿透可启用自建 coturn（参考 coturn.example.conf）：
+  # - urls:
+  #     - "turn:your-domain.com:3478"
+  #   username: "privatechat"
+  #   credential: "change-me-strong-password"

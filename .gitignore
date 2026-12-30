@@ -1,0 +1,55 @@
+# Binaries & build outputs
+privatechat.exe
+privatechat-server.exe
+PrivateChat.exe
+/privatechat
+dist/
+web/dist/
+web/node_modules/
+src-tauri/target/
+src-tauri/gen/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Runtime data & local configs
+data/
+config.yaml
+*.db
+*.db-wal
+*.db-shm
+
+# Scratch / temporary workspace
+geminiwork/
+tmp/
+*.log
+
+# Env & secrets
+.env
+.env.*
+*.pem
+*.key
+
+# IDE / OS / Python bytecode
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+
+# Flutter mobile build & signing artifacts
+mobile/build/
+mobile/android/build/
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/keystore/
+mobile/android/app/src/main/res/raw/
+*.apk
+*.aab
+*.jks
+*.keystore

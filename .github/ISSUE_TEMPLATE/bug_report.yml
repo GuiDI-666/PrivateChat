@@ -1,0 +1,35 @@
+name: Bug 反馈（Bug Report）
+description: 报告程序异常、功能失效或界面显示问题
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 受影响端
+      options:
+        - Go 服务端 (Server)
+        - Windows PC 桌面端 (Tauri)
+        - Web 浏览器端 / Bot Console
+        - Android 移动端 (Flutter)
+        - Docker 部署
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本号
+      placeholder: "例如：Server v3.17.0 / Desktop v3.16.0 / Mobile v1.8.0"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤与现象
+      placeholder: "1. 打开...\n2. 点击...\n3. 预期结果 vs 实际结果..."
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 关键日志或截图（请脱敏去除 Token / API Key / 私服 IP）
+      placeholder: "粘贴相关报错日志或拖入截图"

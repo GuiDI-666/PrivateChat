@@ -1,0 +1,22 @@
+services:
+  privatechat:
+    build: .
+    container_name: privatechat
+    restart: unless-stopped
+    ports:
+      - "8090:8090/tcp"   # HTTP API / WebSocket / Web 客户端 / /bot-console 后台
+      - "8091:8091/udp"   # 内置 Pion WebRTC 语音 SFU (UDP)
+      - "8091:8091/tcp"   # 语音 SFU TCP 回退端口（适用于禁用 UDP 的网络环境）
+    environment:
+      - TZ=Asia/Shanghai
+      - PC_LISTEN=0.0.0.0:8090
+      - PC_DATA_DIR=/app/data
+      - PC_ENABLE_WEB_CLIENT=true
+      # 公网部署实时语音时，取消下方注释并填入服务器公网 IPv4：
+      # - PC_PUBLIC_IP=YOUR_SERVER_PUBLIC_IP
+      - PC_VOICE_UDP_PORT=8091
+      - PC_VOICE_TCP_PORT=8091
+      # 可选：自定义全服机器人开放平台管理密钥（留空首次启动自动生成至 data/.bot-console-key）
+      # - PC_BOT_CONSOLE_KEY=pcck_srv_change_me_long_secret
+    volumes:
+      - ./data:/app/data

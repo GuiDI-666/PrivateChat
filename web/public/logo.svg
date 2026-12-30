@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="pc-bg" x1="12%" y1="8%" x2="88%" y2="92%">
+      <stop offset="0%" stop-color="#14b8a6" />
+      <stop offset="55%" stop-color="#0d9488" />
+      <stop offset="100%" stop-color="#0f766e" />
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#pc-bg)" />
+  <!-- Crisp geometric chat bubble -->
+  <path
+    d="M148 136 H364 C394 136 416 158 416 188 V304 C416 334 394 356 364 356 H232 L166 404 C156 411 144 404 144 392 V356 H148 C118 356 96 334 96 304 V188 C96 158 118 136 148 136 Z"
+    fill="#ffffff"
+  />
+  <!-- Minimalist keyhole emblem -->
+  <circle cx="256" cy="224" r="30" fill="#0f766e" />
+  <path d="M239 242 H273 L281 298 C282 305 276 310 269 310 H243 C236 310 230 305 231 298 Z" fill="#0f766e" />
+</svg>
