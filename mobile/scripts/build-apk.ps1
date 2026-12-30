@@ -1,7 +1,8 @@
 ﻿# PrivateChat Android APK 一键构建脚本（优先使用全局环境变量及官方默认安装路径，项目专属 Gradle 缓存隔离在项目目录内）
 param(
   [switch]$Debug,
-  [switch]$SplitPerAbi
+  [switch]$SplitPerAbi,
+  [string]$ServerUrl = $env:PRIVATECHAT_SERVER_URL
 )
 $ErrorActionPreference = 'Stop'
 
@@ -42,6 +43,9 @@ if ($pubspec -match 'version:\s*([0-9]+\.[0-9]+\.[0-9]+)') {
 }
 
 $argsList = @('build', 'apk', "--dart-define=APP_VERSION=$ver")
+if ($ServerUrl -and $ServerUrl.Trim()) {
+  $argsList += "--dart-define=PRIVATECHAT_SERVER_URL=$($ServerUrl.Trim())"
+}
 if ($Debug) {
   $argsList += '--debug'
 } else {

@@ -58,8 +58,8 @@ jobs:
         run: go build -trimpath -ldflags="-s -w" -o privatechat-server.exe ./cmd/server
       - uses: dtolnay/rust-toolchain@stable
       - name: Build Tauri NSIS Installer
-        working-directory: web
-        run: npx tauri build --bundles nsis
+        shell: pwsh
+        run: .\web\node_modules\.bin\tauri.cmd build --bundles nsis
       - name: Collect Windows artifacts
         shell: pwsh
         run: |
