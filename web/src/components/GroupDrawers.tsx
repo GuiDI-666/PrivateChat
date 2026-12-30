@@ -186,7 +186,14 @@ export const GroupDrawer: React.FC<DrawerProps> = ({
             />
           )}
           {tab === 'bots' && (
-            <GroupBotsTab group={group} isAdmin={isAdmin} botsVersion={botsVersion} onToast={onToast} onSendBotTest={onSendBotTest} />
+            <GroupBotsTab
+              group={group}
+              isAdmin={isAdmin}
+              isOwner={isOwner}
+              botsVersion={botsVersion}
+              onToast={onToast}
+              onSendBotTest={onSendBotTest}
+            />
           )}
         </div>
       </aside>

@@ -1,4 +1,5 @@
 import { api, authFileURL, buildAPIURL, buildWSURL, uploadFile } from '../api';
+import { installDesktopExternalLinkHandler, openExternalURL } from '../desktop';
 import type {
   ConversationSummary,
   FriendEntry,
@@ -12,6 +13,8 @@ export const chatService = {
   buildAPIURL,
   buildWSURL,
   uploadFile,
+  openExternalURL,
+  installDesktopExternalLinkHandler,
 
   listConversations: () => api<{ conversations: ConversationSummary[] }>('/api/conversations'),
 

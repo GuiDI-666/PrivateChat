@@ -218,6 +218,8 @@ export const GroupSettingsTab: React.FC<{
 
   return (
     <div className="space-y-3.5 text-xs">
+      <GroupLLMBotsSection group={group} isOwner={isOwner} onToast={onToast} />
+
       <div className="rounded-xl p-3 border space-y-2.5" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
         <div className="flex items-center gap-3">
           <Avatar name={group.name} url={group.avatar_url} size={44} seed={'group' + group.id} isGroup />
@@ -306,8 +308,6 @@ export const GroupSettingsTab: React.FC<{
           </>
         )}
       </div>
-
-      <GroupLLMBotsSection group={group} isOwner={isOwner} onToast={onToast} />
 
       {isAdmin && (
         <div className="rounded-xl p-3 border space-y-2.5" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>

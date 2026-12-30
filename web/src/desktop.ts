@@ -48,7 +48,7 @@ export async function startLocalServer(): Promise<string> {
   return await invoke<string>('start_local_server');
 }
 
-export async function getAppVersion(fallback = '3.16.1'): Promise<string> {
+export async function getAppVersion(fallback = '3.16.2'): Promise<string> {
   if (!isTauri()) return fallback;
   try {
     const { invoke } = await import('@tauri-apps/api/core');
@@ -91,6 +91,57 @@ export async function downloadAndInstallUpdate(params: {
     expectedSha256: params.expectedSha256,
     totalBytes: params.totalBytes,
   });
+}
+
+let externalLinkHandlerInstalled = false;
+
+export async function openExternalURL(rawUrl: string): Promise<boolean> {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return false;
+  let resolved = trimmed;
+  if (!/^https?:\/\//i.test(resolved)) {
+    if (typeof window !== 'undefined' && window.location?.origin?.startsWith('http')) {
+      resolved = new URL(resolved, window.location.origin).toString();
+    } else {
+      return false;
+    }
+  }
+  if (!/^https?:\/\//i.test(resolved)) return false;
+  if (isTauri()) {
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('open_external_url', { url: resolved });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  if (typeof window !== 'undefined') {
+    window.open(resolved, '_blank', 'noopener,noreferrer');
+    return true;
+  }
+  return false;
+}
+
+/** Intercepts all `<a target="_blank" href="http(s)://...">` clicks in Tauri WebView2 so they open in the OS default browser. */
+export function installDesktopExternalLinkHandler() {
+  if (externalLinkHandlerInstalled || typeof document === 'undefined' || !isTauri()) return;
+  externalLinkHandlerInstalled = true;
+  document.addEventListener(
+    'click',
+    (ev) => {
+      if (ev.defaultPrevented || ev.button !== 0) return;
+      const target = ev.target as Element | null;
+      const anchor = target?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!anchor) return;
+      if (anchor.getAttribute('target') !== '_blank') return;
+      const href = (anchor.getAttribute('href') || '').trim();
+      if (!/^https?:\/\//i.test(href)) return;
+      ev.preventDefault();
+      void openExternalURL(href);
+    },
+    true,
+  );
 }
 
 export async function setDesktopUnreadState(count: number, flash = false) {

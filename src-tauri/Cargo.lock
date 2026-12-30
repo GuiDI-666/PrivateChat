@@ -2152,7 +2152,7 @@ checksum = "925383efa346730478fb4838dbe9137d2a47675ad789c546d150a6e1dd4ab31c"
 
 [[package]]
 name = "privatechat-desktop"
-version = "3.16.1"
+version = "3.16.2"
 dependencies = [
  "serde",
  "serde_json",

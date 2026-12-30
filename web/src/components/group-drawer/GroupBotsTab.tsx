@@ -20,6 +20,7 @@ import { Avatar } from '../Avatar';
 import { useDialogs } from '../Dialogs';
 import { Modal } from '../Modal';
 import { BOT_PERMISSION_GROUPS, BotEditorModal } from './BotEditorModal';
+import { GroupLLMBotsSection } from './GroupLLMBotsSection';
 
 const PERM_LABEL_MAP: Record<string, string> = Object.fromEntries(
   BOT_PERMISSION_GROUPS.flatMap((g) => g.items.map((it) => [it.key, it.label])),
@@ -28,10 +29,11 @@ const PERM_LABEL_MAP: Record<string, string> = Object.fromEntries(
 export const GroupBotsTab: React.FC<{
   group: Group;
   isAdmin: boolean;
+  isOwner?: boolean;
   botsVersion?: number;
   onToast: (m: string) => void;
   onSendBotTest?: (cmd: string) => void;
-}> = ({ group, isAdmin, botsVersion = 0, onToast, onSendBotTest }) => {
+}> = ({ group, isAdmin, isOwner = false, botsVersion = 0, onToast, onSendBotTest }) => {
   const [bots, setBots] = useState<GroupBot[]>([]);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingBot, setEditingBot] = useState<GroupBot | null>(null);
@@ -165,6 +167,9 @@ export const GroupBotsTab: React.FC<{
 
   return (
     <div className="space-y-3.5 text-xs">
+      {/* Group Owner LLM Chat Bots entry (also pinned at top of Group Settings tab) */}
+      <GroupLLMBotsSection group={group} isOwner={isOwner} onToast={onToast} />
+
       {/* Built-in helper quick commands */}
       <div className="rounded-xl p-3 border space-y-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
         <div className="font-semibold flex items-center gap-1.5">
@@ -399,43 +404,49 @@ export const GroupBotsTab: React.FC<{
 
       {/* Developer Quick API Reference */}
       {isAdmin && (
-        <div className="rounded-xl p-3 border space-y-1.5 text-[10px]" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}>
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="font-semibold text-[11px]" style={{ color: 'var(--text-primary)' }}>
-              Bot Open API v1 开放平台（纯密钥登录）
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                className="btn-ghost text-[10.5px] py-0.5 px-2 inline-flex items-center gap-1"
-                style={{ color: 'var(--brand)' }}
-                onClick={generateConsoleKey}
-              >
-                <KeyRound size={10} />生成后台密钥
-              </button>
-              <button
-                type="button"
-                className="btn-ghost text-[10.5px] py-0.5 px-2 inline-flex items-center gap-1"
-                onClick={() => {
-                  const raw = chatService.buildAPIURL('/bot-console');
-                  const full = raw.startsWith('http') ? raw : `${window.location.origin}${raw}`;
-                  copyTextToClipboard(full).then((ok) => onToast(ok ? `已复制后台地址：${full}` : '复制失败'));
-                }}
-              >
-                <Copy size={10} />复制地址
-              </button>
-              <a
-                href={chatService.buildAPIURL('/bot-console')}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[10.5px] font-semibold no-underline px-2 py-0.5 rounded-md"
-                style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}
-              >
-                打开 Web 后台 ↗
-              </a>
-            </div>
+        <div className="rounded-xl p-3 border space-y-2 text-[10px]" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}>
+          <div className="font-semibold text-[11px]" style={{ color: 'var(--text-primary)' }}>
+            Bot Open API v1 开放平台（纯密钥登录）
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              className="btn-ghost text-[10.5px] py-1 px-2 inline-flex items-center gap-1 whitespace-nowrap"
+              style={{ color: 'var(--brand)' }}
+              onClick={generateConsoleKey}
+            >
+              <KeyRound size={10} />生成后台密钥
+            </button>
+            <button
+              type="button"
+              className="btn-ghost text-[10.5px] py-1 px-2 inline-flex items-center gap-1 whitespace-nowrap"
+              onClick={() => {
+                const raw = chatService.buildAPIURL('/bot-console');
+                const full = raw.startsWith('http') ? raw : `${window.location.origin}${raw}`;
+                copyTextToClipboard(full).then((ok) => onToast(ok ? `已复制后台地址：${full}` : '复制失败'));
+              }}
+            >
+              <Copy size={10} />复制地址
+            </button>
+            <button
+              type="button"
+              className="text-[10.5px] font-semibold px-2.5 py-1 rounded-md border-0 cursor-pointer whitespace-nowrap"
+              style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}
+              onClick={() => {
+                const raw = chatService.buildAPIURL('/bot-console');
+                const full = raw.startsWith('http') ? raw : `${window.location.origin}${raw}`;
+                chatService.openExternalURL(full).then((ok) => {
+                  if (!ok) {
+                    copyTextToClipboard(full).then(() => onToast(`未能自动唤起浏览器，已复制地址：${full}`));
+                  }
+                });
+              }}
+            >
+              打开 Web 后台 ↗
+            </button>
           </div>
           <div>互动卡片：<code>POST /api/bot/v1/send_card</code> · <code>PATCH /api/bot/v1/cards/&#123;id&#125;</code></div>
+          <div>大模型对话：<code>POST /api/bot/v1/llm/chat</code>（需 <code>use_llm</code> 权限）</div>
           <div>群管治理：<code>POST /api/bot/v1/mute|kick|recall_msg</code> · <code>GET /api/bot/v1/join_requests</code></div>
           <div>积分体系：<code>GET /api/bot/v1/points</code> · <code>POST /api/bot/v1/points/&#123;uid&#125;/adjust</code> · <code>/batch-adjust</code></div>
           <div>状态存储：<code>GET/PUT/DELETE /api/bot/v1/kv/&#123;key&#125;</code></div>

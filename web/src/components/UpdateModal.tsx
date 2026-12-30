@@ -131,7 +131,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   const handleInstall = async () => {
     setErrMsg('');
     if (!isTauri()) {
-      window.open(dlUrl, '_blank', 'noopener,noreferrer');
+      void chatService.openExternalURL(dlUrl);
       return;
     }
     setInstalling(true);
