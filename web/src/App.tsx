@@ -164,7 +164,7 @@ export function App() {
   const [membersVersion, setMembersVersion] = useState(0);
   const [modulesVersion, setModulesVersion] = useState(0);
   const [botsVersion, setBotsVersion] = useState(0);
-  const [appVersion, setAppVersion] = useState('3.16.0');
+  const [appVersion, setAppVersion] = useState('3.16.1');
   const [serverInstanceId, setServerInstanceId] = useState<string>(() => localStorage.getItem('pc_server_instance_id') || '');
   const [availableUpdate, setAvailableUpdate] = useState<AppRelease | null>(null);
   const [showUpdateModal, setShowUpdateModal] = useState(false);

@@ -2,7 +2,7 @@ import { isTauri } from './desktop';
 import { buildSafeAuthFileURL } from './utils';
 
 const TOKEN_KEY = 'pc_token';
-const SERVER_URL_KEY = 'pc_server_url';
+const SERVER_URL_KEY = 'pc_custom_server_url_v2';
 const DEFAULT_DESKTOP_SERVER = ((import.meta as any).env?.VITE_SERVER_URL || 'http://127.0.0.1:8090').trim().replace(/\/+$/, '');
 
 let unauthorizedHandler: (() => void) | null = null;
