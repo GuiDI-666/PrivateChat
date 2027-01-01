@@ -29,6 +29,7 @@ void main() {
       'inputs': [
         {'name': 'target_uid', 'label': '目标成员', 'type': 'member_select'},
         {'name': 'score', 'label': '分值', 'type': 'number', 'default_value': '10'},
+        {'name': 'pin', 'label': '管理口令', 'type': 'password', 'placeholder': '输入口令'},
         {'name': 'remark', 'label': '处理备注', 'type': 'textarea', 'placeholder': '选填'},
         {'name': 'notify', 'label': '通知全群', 'type': 'checkbox', 'default_value': 'true'},
       ],

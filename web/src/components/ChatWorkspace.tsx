@@ -51,6 +51,7 @@ import {
 } from '../services';
 import type {
   BotCard,
+  BotCardPrivateModal,
   BotCommandDef,
   CheckinCardData,
   ConversationSummary,
@@ -90,6 +91,7 @@ import {
 } from './chat/MessageContent';
 import { useDialogs } from './Dialogs';
 import type { DrawerTab } from './GroupDrawers';
+import { Modal } from './Modal';
 import { UserProfileModal, type ProfileModalTarget } from './UserProfileModal';
 
 const GroupDrawer = lazy(() => import('./GroupDrawers').then((m) => ({ default: m.GroupDrawer })));
@@ -173,6 +175,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
   const [recording, setRecording] = useState(false);
   const [recordSecs, setRecordSecs] = useState(0);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
+  const [privateModal, setPrivateModal] = useState<BotCardPrivateModal | null>(null);
   const [showUnreadJump, setShowUnreadJump] = useState(false);
   const [showAnnouncement, setShowAnnouncement] = useState(false);
   const [announcementList, setAnnouncementList] = useState<GroupAnnouncement[]>([]);
@@ -650,7 +653,11 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
     if (conversation.target_type !== 'group') return;
     try {
       const res = await groupService.triggerCardAction(conversation.target_id, msgId, actionId, inputs);
-      if (res.toast) onToast(res.toast);
+      if (res.private_modal) {
+        setPrivateModal(res.private_modal);
+      } else if (res.toast) {
+        onToast(res.toast);
+      }
     } catch (err: any) {
       onToast(err?.message || '卡片操作失败');
     }
@@ -2147,6 +2154,56 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
         }}
         onToast={onToast}
       />
+      {/* Ephemeral actor-only Bot Card private modal (never persisted or broadcast) */}
+      <Modal
+        open={Boolean(privateModal)}
+        onClose={() => setPrivateModal(null)}
+        title={privateModal?.title || '仅自己可见'}
+      >
+        {privateModal && (
+          <div className="space-y-4">
+            <div
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium"
+              style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}
+            >
+              仅自己可见 · 不会写入群聊记录
+            </div>
+            <pre
+              className="m-0 p-3.5 rounded-xl border text-xs leading-relaxed whitespace-pre-wrap break-words font-mono select-text"
+              style={{
+                background: 'var(--bg-panel)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              {privateModal.content}
+            </pre>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                className="btn-ghost inline-flex items-center gap-1.5"
+                onClick={() => {
+                  const textToCopy = privateModal.copy_text || privateModal.content;
+                  copyTextToClipboard(textToCopy).then((ok) =>
+                    onToast(ok ? '已复制到剪贴板' : '复制失败，请手动选中复制'),
+                  );
+                }}
+              >
+                <Copy size={13} />
+                {privateModal.copy_text ? '复制关键信息' : '复制全部'}
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                autoFocus
+                onClick={() => setPrivateModal(null)}
+              >
+                我知道了
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

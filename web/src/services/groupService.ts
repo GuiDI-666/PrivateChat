@@ -2,6 +2,7 @@ import { api } from '../api';
 import type {
   AuditLog,
   BotCard,
+  BotCardPrivateModal,
   BotCommandDef,
   BotDeliveryLog,
   FileRecord,
@@ -239,7 +240,7 @@ export const groupService = {
     actionId: string,
     inputs: Record<string, string>,
   ) =>
-    api<{ ok: boolean; toast?: string; card?: BotCard }>(
+    api<{ ok: boolean; toast?: string; card?: BotCard; private_modal?: BotCardPrivateModal }>(
       `/api/groups/${groupId}/messages/${messageId}/card-action`,
       {
         method: 'POST',

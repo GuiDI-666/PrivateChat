@@ -804,3 +804,135 @@ func TestBotAuditHardeningRegressions(t *testing.T) {
 		t.Fatalf("expected 403 CONSOLE_DISABLED for key rotation when console disabled, got %d", code)
 	}
 }
+
+func TestBotCardPasswordRedactionAndPrivateModal(t *testing.T) {
+	var seenPassword string
+	hookSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		ev := r.Header.Get("X-PrivateChat-Event")
+		w.Header().Set("Content-Type", "application/json")
+		if ev == "card.action" {
+			var p map[string]any
+			_ = json.Unmarshal(body, &p)
+			inputs, _ := p["inputs"].(map[string]any)
+			seenPassword, _ = inputs["new_pwd"].(string)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"private_modal": map[string]any{
+					"title":     "密码修改成功",
+					"content":   "新密码已生效，仅自己可见。",
+					"copy_text": "pc_demo_1001",
+					"tone":      "success",
+				},
+			})
+			return
+		}
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer hookSrv.Close()
+
+	tmp := t.TempDir()
+	cfg := config.Default()
+	cfg.DataDir = tmp
+	cfg.AllowPublicRegister = true
+	cfg.RegistrationMode = "open"
+	cfg.AllowExternalHook = true
+	cfg.WebhookAllowHosts = []string{"127.0.0.1", "localhost"}
+
+	st, err := store.Open(cfg.DBPath(), cfg.FilesDir())
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	defer st.Close()
+
+	srv := NewServer(cfg, st, nil)
+	defer srv.Close()
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	c := ts.Client()
+
+	_, rOwn := doJSON(t, c, "POST", ts.URL+"/api/auth/register", "", map[string]string{
+		"account": "pwd_own", "password": "password123", "nickname": "群主",
+	})
+	tokOwn := rOwn["token"].(string)
+	_, rMem := doJSON(t, c, "POST", ts.URL+"/api/auth/register", "", map[string]string{
+		"account": "pwd_mem", "password": "password123", "nickname": "成员",
+	})
+	tokMem := rMem["token"].(string)
+	uidMem := int64(rMem["user"].(map[string]any)["id"].(float64))
+
+	_, cg := doJSON(t, c, "POST", ts.URL+"/api/groups", tokOwn, map[string]string{"name": "自助卡片群"})
+	gid := int64(cg["group"].(map[string]any)["id"].(float64))
+	_, _ = doJSON(t, c, "POST", fmt.Sprintf("%s/api/groups/%d/members", ts.URL, gid), tokOwn, map[string]any{"user_id": uidMem})
+
+	code, cBot := doJSON(t, c, "POST", fmt.Sprintf("%s/api/groups/%d/bots", ts.URL, gid), tokOwn, map[string]any{
+		"name":        "自助账号助手",
+		"webhook_url": hookSrv.URL + "/hook",
+		"permissions": []string{"send_msg"},
+		"events":      []string{"card.action"},
+	})
+	if code != http.StatusCreated {
+		t.Fatalf("create bot failed: %d %v", code, cBot)
+	}
+	botTok := cBot["token"].(string)
+	bid := int64(cBot["bot"].(map[string]any)["id"].(float64))
+
+	code, cardRes := doJSON(t, c, "POST", ts.URL+"/api/bot/v1/send_card", botTok, map[string]any{
+		"title": "账号自助面板",
+		"inputs": []map[string]any{
+			{"name": "new_pwd", "label": "新密码", "type": "password", "required": true},
+		},
+		"actions": []map[string]any{
+			{"id": "change_pwd", "label": "修改密码", "style": "primary", "type": "callback"},
+		},
+	})
+	if code != http.StatusCreated {
+		t.Fatalf("send_card failed: %d %v", code, cardRes)
+	}
+	cardMsgID := int64(cardRes["message"].(map[string]any)["id"].(float64))
+
+	secretPwd := "SuperSecret#9988"
+	code, actRes := doJSON(t, c, "POST", fmt.Sprintf("%s/api/groups/%d/messages/%d/card-action", ts.URL, gid, cardMsgID), tokMem, map[string]any{
+		"action_id": "change_pwd",
+		"inputs":    map[string]string{"new_pwd": secretPwd},
+	})
+	if code != 200 {
+		t.Fatalf("card action failed: %d %v", code, actRes)
+	}
+	// 1. Webhook endpoint received the real password value
+	if seenPassword != secretPwd {
+		t.Fatalf("expected webhook to receive real password, got %q", seenPassword)
+	}
+	// 2. Caller received ephemeral private_modal + fallback toast
+	pm, ok := actRes["private_modal"].(map[string]any)
+	if !ok || pm["title"] != "密码修改成功" || pm["copy_text"] != "pc_demo_1001" {
+		t.Fatalf("expected private_modal in response, got %v", actRes)
+	}
+	if actRes["toast"] != "密码修改成功" {
+		t.Fatalf("expected fallback toast from private_modal.title, got %v", actRes["toast"])
+	}
+	// 3. Delivery log MUST redact password value as "***" and never contain plaintext secretPwd
+	code, deliv := doJSON(t, c, "GET", fmt.Sprintf("%s/api/groups/%d/bots/%d/deliveries", ts.URL, gid, bid), tokOwn, nil)
+	if code != 200 {
+		t.Fatalf("list deliveries failed: %d", code)
+	}
+	delivList := deliv["deliveries"].([]any)
+	if len(delivList) == 0 {
+		t.Fatalf("expected delivery log entry")
+	}
+	payloadStr, _ := delivList[0].(map[string]any)["payload_json"].(string)
+	if strings.Contains(payloadStr, secretPwd) {
+		t.Fatalf("security leak: password plaintext appeared in bot delivery logs: %s", payloadStr)
+	}
+	if !strings.Contains(payloadStr, `"new_pwd":"***"`) {
+		t.Fatalf("expected redacted password in delivery logs, got: %s", payloadStr)
+	}
+	// 4. private_modal MUST NOT be persisted into group message history
+	code, msgsRes := doJSON(t, c, "GET", fmt.Sprintf("%s/api/messages?target_type=group&target_id=%d", ts.URL, gid), tokOwn, nil)
+	if code != 200 {
+		t.Fatalf("list messages failed: %d", code)
+	}
+	msgsJSON, _ := json.Marshal(msgsRes)
+	if strings.Contains(string(msgsJSON), "pc_demo_1001") || strings.Contains(string(msgsJSON), "密码修改成功") {
+		t.Fatalf("privacy leak: private_modal content persisted in group messages: %s", string(msgsJSON))
+	}
+}

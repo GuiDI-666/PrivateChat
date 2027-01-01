@@ -48,9 +48,10 @@ type AllowHostsFn func() []string
 
 // WebhookActionReply is an optional synchronous JSON response from a bot webhook on card.action.
 type WebhookActionReply struct {
-	Toast string `json:"toast,omitempty"`
-	Card  *Card  `json:"card,omitempty"`
-	Reply string `json:"reply,omitempty"`
+	Toast        string        `json:"toast,omitempty"`
+	Card         *Card         `json:"card,omitempty"`
+	Reply        string        `json:"reply,omitempty"`
+	PrivateModal *PrivateModal `json:"private_modal,omitempty"`
 }
 
 func isTargetExplicitlyAllowed(host, port string, allowHosts []string) bool {
@@ -268,7 +269,8 @@ func (e *Engine) DispatchWebhookEvent(botID int64, event, webhookURL, secret str
 
 // DispatchWebhookSync performs a single bounded-timeout webhook call and returns both
 // delivery telemetry and response bytes (used for interactive card.action & test-webhook).
-func (e *Engine) DispatchWebhookSync(ctx context.Context, botID int64, event, webhookURL, secret string, payload map[string]any) (DeliveryResult, []byte) {
+// Optional redactInputKeys specifies keys inside payload["inputs"] to mask in delivery logs.
+func (e *Engine) DispatchWebhookSync(ctx context.Context, botID int64, event, webhookURL, secret string, payload map[string]any, redactInputKeys ...string) (DeliveryResult, []byte) {
 	deliveryID := "dlv_" + randomHex(8)
 	res := DeliveryResult{
 		BotID:      botID,
@@ -292,7 +294,33 @@ func (e *Engine) DispatchWebhookSync(ctx context.Context, botID int64, event, we
 		res.ErrorMsg = err.Error()
 		return res, nil
 	}
-	res.PayloadJSON = truncateWebhookPayload(body)
+	if len(redactInputKeys) > 0 {
+		if rawInputs, ok := cloned["inputs"].(map[string]string); ok && len(rawInputs) > 0 {
+			redacted := make(map[string]string, len(rawInputs))
+			for k, v := range rawInputs {
+				redacted[k] = v
+			}
+			for _, rk := range redactInputKeys {
+				if v, exists := redacted[rk]; exists && v != "" {
+					redacted[rk] = "***"
+				}
+			}
+			logClone := make(map[string]any, len(cloned))
+			for k, v := range cloned {
+				logClone[k] = v
+			}
+			logClone["inputs"] = redacted
+			if lb, lErr := json.Marshal(logClone); lErr == nil {
+				res.PayloadJSON = truncateWebhookPayload(lb)
+			} else {
+				res.PayloadJSON = truncateWebhookPayload(body)
+			}
+		} else {
+			res.PayloadJSON = truncateWebhookPayload(body)
+		}
+	} else {
+		res.PayloadJSON = truncateWebhookPayload(body)
+	}
 	start := time.Now()
 	client := e.buildWebhookHTTPClient(4500 * time.Millisecond)
 	callCtx, cancel := context.WithTimeout(ctx, 4500*time.Millisecond)

@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme.dart';
@@ -31,6 +32,7 @@ class BotCardWidget extends StatefulWidget {
 class _BotCardWidgetState extends State<BotCardWidget> {
   final Map<String, TextEditingController> _textCtrls = {};
   final Map<String, String> _values = {};
+  final Set<String> _revealedPasswords = {};
   String? _busyActionId;
 
   @override
@@ -48,7 +50,8 @@ class _BotCardWidgetState extends State<BotCardWidget> {
     }
   }
 
-  bool _isTextualType(String type) => type == 'text' || type == 'textarea' || type == 'number';
+  bool _isTextualType(String type) =>
+      type == 'text' || type == 'textarea' || type == 'number' || type == 'password';
 
   void _syncInputs() {
     final inputs = (widget.card['inputs'] as List?)?.whereType<Map<String, dynamic>>().toList() ?? const [];
@@ -184,8 +187,75 @@ class _BotCardWidgetState extends State<BotCardWidget> {
         actionId,
         submitted,
       );
-      final toast = (res['toast'] ?? '').toString().trim();
-      if (toast.isNotEmpty) app.showToast(toast);
+      // Clear password fields immediately after submission so secrets don't linger
+      for (final inp in activeInputs) {
+        final name = (inp['name'] ?? '').toString();
+        if ((inp['type'] ?? '').toString() == 'password' && name.isNotEmpty) {
+          _textCtrls[name]?.clear();
+          _values[name] = '';
+          _revealedPasswords.remove(name);
+        }
+      }
+      final pm = res['private_modal'];
+      if (pm is Map<String, dynamic> && mounted) {
+        final pmTitle = (pm['title'] ?? '仅自己可见').toString();
+        final pmContent = (pm['content'] ?? '').toString();
+        final pmCopy = (pm['copy_text'] ?? '').toString();
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(pmTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppTheme.brand.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Text(
+                      '仅自己可见 · 不会写入群聊记录',
+                      style: TextStyle(fontSize: 11, color: AppTheme.brand, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Theme.of(ctx).colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: SelectableText(
+                      pmContent,
+                      style: const TextStyle(fontSize: 13, height: 1.5, fontFamily: 'monospace'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton.icon(
+                icon: const Icon(Icons.copy_rounded, size: 16),
+                label: Text(pmCopy.isNotEmpty ? '复制关键信息' : '复制全部'),
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: pmCopy.isNotEmpty ? pmCopy : pmContent));
+                  app.showToast('已复制到剪贴板');
+                },
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('我知道了'),
+              ),
+            ],
+          ),
+        );
+      } else {
+        final toast = (res['toast'] ?? '').toString().trim();
+        if (toast.isNotEmpty) app.showToast(toast);
+      }
     } catch (e) {
       app.showToast(e.toString());
     } finally {
@@ -508,10 +578,15 @@ class _BotCardWidgetState extends State<BotCardWidget> {
                       );
                     }
                     final ctrl = _textCtrls[name] ??= TextEditingController(text: _values[name] ?? '');
+                    final isPwd = type == 'password';
+                    final revealed = _revealedPasswords.contains(name);
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: TextField(
                         controller: ctrl,
+                        obscureText: isPwd && !revealed,
+                        enableSuggestions: !isPwd,
+                        autocorrect: !isPwd,
                         keyboardType: type == 'number'
                             ? const TextInputType.numberWithOptions(signed: true)
                             : (type == 'textarea' ? TextInputType.multiline : TextInputType.text),
@@ -525,6 +600,21 @@ class _BotCardWidgetState extends State<BotCardWidget> {
                           labelText: req ? '$label *' : label,
                           hintText: (inp['placeholder'] ?? '').toString(),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                          suffixIcon: isPwd
+                              ? IconButton(
+                                  icon: Icon(
+                                    revealed ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                    size: 18,
+                                  ),
+                                  onPressed: () => setState(() {
+                                    if (revealed) {
+                                      _revealedPasswords.remove(name);
+                                    } else {
+                                      _revealedPasswords.add(name);
+                                    }
+                                  }),
+                                )
+                              : null,
                         ),
                       ),
                     );

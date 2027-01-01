@@ -179,7 +179,7 @@ export interface BotCardInput {
   name: string;
   label: string;
   placeholder?: string;
-  type: 'text' | 'textarea' | 'number' | 'select' | 'member_select' | 'checkbox';
+  type: 'text' | 'textarea' | 'number' | 'password' | 'select' | 'member_select' | 'checkbox';
   default_value?: string;
   required?: boolean;
   max_length?: number;
@@ -187,6 +187,13 @@ export interface BotCardInput {
   max?: number;
   step?: number;
   options?: BotCardInputOption[];
+}
+
+export interface BotCardPrivateModal {
+  title: string;
+  content: string;
+  copy_text?: string;
+  tone?: 'brand' | 'info' | 'success' | 'warn' | 'danger' | 'neutral';
 }
 
 export interface BotCardAction {

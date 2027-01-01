@@ -433,6 +433,7 @@ export const CardBuilderPanel: React.FC<CardBuilderPanelProps> = ({
                         <option value="text">text（单行文本）</option>
                         <option value="textarea">textarea（多行文本）</option>
                         <option value="number">number（整数）</option>
+                        <option value="password">password（密码掩码）</option>
                         <option value="select">select（下拉选项）</option>
                         <option value="member_select">member_select（选群成员）</option>
                         <option value="checkbox">checkbox（勾选框）</option>

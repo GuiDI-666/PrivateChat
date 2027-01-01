@@ -219,10 +219,11 @@ PrivateChat 机器人采用**单群严格隔离**架构：每个外部机器人�
 ```
 
 ### 4.2 通用输入组件与安全约束
-- **6 类输入控件（`inputs[].type`）**：
+- **7 类输入控件（`inputs[].type`）**：
   - `text`：单行文本输入（`max_length` 默认 120，上限 500）
   - `textarea`：多行文本输入（`max_length` 默认 300，上限 500）
   - `number`：整数输入（支持 `min`、`max`、`step`，服务端强校验范围）
+  - `password`：单行密码掩码输入（客户端掩码显示、提交后自动清空；**服务端派发日志自动脱敏为 `"***"`，绝不落盘明文密码**）
   - `select`：下拉单选（1–20 个选项，服务端校验选项合法性）
   - `member_select`：群成员选择器（客户端自动拉取当前群成员列表，回传目标成员 `user_id` 字符串；**服务端强制校验目标成员属于当前群聊，防跨群越权**）
   - `checkbox`：勾选框（回传 `"true"` / `"false"`，支持 `required: true` 强制勾选）
@@ -256,10 +257,17 @@ PrivateChat 机器人采用**单群严格隔离**架构：每个外部机器人�
   {
     "toast": "已禁言 10 分钟并结单",
     "card": { "title": "违规处置确认单（已结单）", "theme": "success", "disabled": true, "status_text": "管理员 群主 已执行禁言 10 分钟" },
-    "reply": "可选：额外发送一条群文本消息"
+    "reply": "可选：额外发送一条群文本消息",
+    "private_modal": {
+      "title": "仅自己可见的私密回执",
+      "content": "账号：pc10001\n初始密码：Ab123456\n请妥善保管并尽快修改密码。",
+      "copy_text": "Ab123456",
+      "tone": "success"
+    }
   }
   ```
-  服务端会自动原地刷新该卡片并向全群推送 `card.updated`。
+  - `card` 会自动原地刷新该卡片并向全群推送 `card.updated`；
+  - `private_modal` **仅通过本次 HTTP 响应直返给点击者本人弹出显示**，绝不写入数据库，也不向其他群成员广播（适用于自助注册、查看/修改密码等敏感回执场景；老版本客户端自动优雅回退为 `toast`）。
 - **WS / 异步更新**：也可随时调用 `PATCH /api/bot/v1/cards/{message_id}` 或通过 WS 发送 `update_card` 帧完成原地刷新。
 
 ---

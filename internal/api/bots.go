@@ -876,15 +876,29 @@ func (s *Server) handleCardAction(w http.ResponseWriter, r *http.Request) {
 		s.pushBotWSEvent(b.ID, ev)
 	}
 
+	var passwordKeys []string
+	for _, inp := range card.Inputs {
+		if inp.Type == "password" {
+			passwordKeys = append(passwordKeys, inp.Name)
+		}
+	}
+
 	toast := "已通知机器人处理"
 	var updatedCard *bot.Card
+	var privateModal *bot.PrivateModal
 	if s.cfgSnapshot().AllowExternalHook && b.WebhookURL != "" && botSubscribesEvent(b, "card.action") {
-		res, respBody := s.bots.DispatchWebhookSync(r.Context(), b.ID, "card.action", b.WebhookURL, b.Secret, ev)
+		res, respBody := s.bots.DispatchWebhookSync(r.Context(), b.ID, "card.action", b.WebhookURL, b.Secret, ev, passwordKeys...)
 		if res.Success && len(respBody) > 0 {
 			var actionReply bot.WebhookActionReply
 			if json.Unmarshal(respBody, &actionReply) == nil {
 				if strings.TrimSpace(actionReply.Toast) != "" {
 					toast = clampRunesText(actionReply.Toast, 120)
+				}
+				if pm := bot.SanitizePrivateModal(actionReply.PrivateModal); pm != nil {
+					privateModal = pm
+					if strings.TrimSpace(actionReply.Toast) == "" {
+						toast = pm.Title
+					}
 				}
 				if actionReply.Card != nil {
 					if san, sErr := s.sanitizeBotCardForGroup(actionReply.Card, b.ID, gid, card.Version, card.ID); sErr == nil {
@@ -917,6 +931,9 @@ func (s *Server) handleCardAction(w http.ResponseWriter, r *http.Request) {
 	}
 	if updatedCard != nil {
 		resp["card"] = updatedCard
+	}
+	if privateModal != nil {
+		resp["private_modal"] = privateModal
 	}
 	writeJSON(w, http.StatusOK, resp)
 }

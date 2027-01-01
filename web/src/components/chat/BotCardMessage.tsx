@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
-import { Bot, CheckCircle2, ExternalLink, Loader2, Lock, Shield, Terminal } from 'lucide-react';
+import { Bot, CheckCircle2, ExternalLink, Eye, EyeOff, Loader2, Lock, Shield, Terminal } from 'lucide-react';
 import { chatService } from '../../services';
 import type { BotCard, BotCardAction, GroupMember } from '../../types';
 import { useDialogs } from '../Dialogs';
@@ -89,6 +89,7 @@ export const BotCardMessage: React.FC<BotCardMessageProps> = React.memo(
     const [busyActionId, setBusyActionId] = useState<string | null>(null);
     const [imgBroken, setImgBroken] = useState(false);
     const [values, setValues] = useState<Record<string, string>>(() => initInputValues(card));
+    const [revealedPasswords, setRevealedPasswords] = useState<Record<string, boolean>>({});
 
     const inputsSchemaKey = (card.inputs || [])
       .map((inp) => `${inp.name}:${inp.type}:${inp.default_value || ''}:${(inp.options || []).map((o) => o.value).join(',')}`)
@@ -147,6 +148,17 @@ export const BotCardMessage: React.FC<BotCardMessageProps> = React.memo(
         setBusyActionId(act.id);
         try {
           await onAction(act.id, values);
+          const pwdNames = (card.inputs || []).filter((i) => i.type === 'password').map((i) => i.name);
+          if (pwdNames.length > 0) {
+            setValues((prev) => {
+              const next = { ...prev };
+              pwdNames.forEach((k) => {
+                next[k] = '';
+              });
+              return next;
+            });
+            setRevealedPasswords({});
+          }
         } finally {
           setBusyActionId(null);
         }
@@ -402,6 +414,33 @@ export const BotCardMessage: React.FC<BotCardMessageProps> = React.memo(
                         required={inp.required}
                         onChange={(e) => setValues((p) => ({ ...p, [inp.name]: e.target.value }))}
                       />
+                    ) : inp.type === 'password' ? (
+                      <div className="relative flex items-center">
+                        <input
+                          id={inputId}
+                          name={inp.name}
+                          type={revealedPasswords[inp.name] ? 'text' : 'password'}
+                          autoComplete="off"
+                          spellCheck={false}
+                          className="pc-input py-1.5 pr-8 text-xs"
+                          value={values[inp.name] ?? ''}
+                          maxLength={inp.max_length || 120}
+                          placeholder={inp.placeholder || ''}
+                          required={inp.required}
+                          onChange={(e) => setValues((p) => ({ ...p, [inp.name]: e.target.value }))}
+                        />
+                        <button
+                          type="button"
+                          aria-label={revealedPasswords[inp.name] ? '隐藏密码' : '显示密码'}
+                          onClick={() =>
+                            setRevealedPasswords((p) => ({ ...p, [inp.name]: !p[inp.name] }))
+                          }
+                          className="absolute right-2 p-1 rounded border-0 bg-transparent cursor-pointer"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          {revealedPasswords[inp.name] ? <EyeOff size={13} /> : <Eye size={13} />}
+                        </button>
+                      </div>
                     ) : (
                       <input
                         id={inputId}

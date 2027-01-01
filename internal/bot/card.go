@@ -62,7 +62,7 @@ type CardInput struct {
 	Name         string            `json:"name"`
 	Label        string            `json:"label"`
 	Placeholder  string            `json:"placeholder,omitempty"`
-	Type         string            `json:"type"` // text | textarea | number | select | member_select | checkbox
+	Type         string            `json:"type"` // text | password | textarea | number | select | member_select | checkbox
 	DefaultValue string            `json:"default_value,omitempty"`
 	Required     bool              `json:"required,omitempty"`
 	MaxLength    int               `json:"max_length,omitempty"`
@@ -70,6 +70,37 @@ type CardInput struct {
 	Max          *int              `json:"max,omitempty"`
 	Step         *int              `json:"step,omitempty"`
 	Options      []CardInputOption `json:"options,omitempty"`
+}
+
+// PrivateModal represents an ephemeral, actor-only result dialog returned synchronously
+// from a card.action webhook (never persisted to group messages or broadcast to other members).
+type PrivateModal struct {
+	Title    string `json:"title"`
+	Content  string `json:"content"`
+	CopyText string `json:"copy_text,omitempty"`
+	Tone     string `json:"tone,omitempty"` // info | success | warn | danger | brand | neutral
+}
+
+// SanitizePrivateModal normalizes and enforces length limits on an ephemeral private modal payload.
+func SanitizePrivateModal(in *PrivateModal) *PrivateModal {
+	if in == nil {
+		return nil
+	}
+	title := clampRunes(in.Title, 80)
+	content := clampRunes(in.Content, 2000)
+	copyText := clampRunes(in.CopyText, 512)
+	if title == "" && content == "" {
+		return nil
+	}
+	if title == "" {
+		title = "操作结果"
+	}
+	return &PrivateModal{
+		Title:    title,
+		Content:  content,
+		CopyText: copyText,
+		Tone:     normalizeCardTone(in.Tone),
+	}
 }
 
 // CardAction represents a clickable button on an interactive bot card.
@@ -269,9 +300,9 @@ func SanitizeCard(in *Card, botID int64, prevVersion int, prevID string) (*Card,
 			typ = "text"
 		}
 		switch typ {
-		case "text", "textarea", "number", "select", "member_select", "checkbox":
+		case "text", "password", "textarea", "number", "select", "member_select", "checkbox":
 		default:
-			return nil, errors.New("卡片输入项 type 仅支持 text / textarea / number / select / member_select / checkbox")
+			return nil, errors.New("卡片输入项 type 仅支持 text / password / textarea / number / select / member_select / checkbox")
 		}
 		maxLen := inp.MaxLength
 		if maxLen <= 0 {
