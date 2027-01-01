@@ -47,7 +47,7 @@ interface AuthViewProps {
 }
 
 export const AuthView: React.FC<AuthViewProps> = ({
-  appVersion = '3.16.3',
+  appVersion = '3.16.4',
   initialAccount = '',
   notice,
   onDismissNotice,

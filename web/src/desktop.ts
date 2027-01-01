@@ -48,7 +48,7 @@ export async function startLocalServer(): Promise<string> {
   return await invoke<string>('start_local_server');
 }
 
-export async function getAppVersion(fallback = '3.16.3'): Promise<string> {
+export async function getAppVersion(fallback = '3.16.4'): Promise<string> {
   if (!isTauri()) return fallback;
   try {
     const { invoke } = await import('@tauri-apps/api/core');

@@ -9,7 +9,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const AppVersion = "3.17.1"
+const AppVersion = "3.17.2"
 
 type ICEServer struct {
 	URLs       []string `yaml:"urls" json:"urls"`
