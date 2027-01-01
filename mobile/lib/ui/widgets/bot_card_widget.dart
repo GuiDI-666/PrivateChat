@@ -57,13 +57,17 @@ class _BotCardWidgetState extends State<BotCardWidget> {
     final inputs = (widget.card['inputs'] as List?)?.whereType<Map<String, dynamic>>().toList() ?? const [];
     final activeNames = <String>{};
     final activeTextualNames = <String>{};
+    final activePasswordNames = <String>{};
 
     for (final inp in inputs) {
       final name = (inp['name'] ?? '').toString();
       if (name.isEmpty) continue;
       activeNames.add(name);
       final type = (inp['type'] ?? 'text').toString();
-      final defVal = (inp['default_value'] ?? '').toString();
+      final defVal = type == 'password' ? '' : (inp['default_value'] ?? '').toString();
+      if (type == 'password') {
+        activePasswordNames.add(name);
+      }
       if (type == 'select') {
         final opts = (inp['options'] as List?)?.whereType<Map<String, dynamic>>().toList() ?? const [];
         final validVals = opts.map((o) => (o['value'] ?? '').toString()).toSet();
@@ -99,6 +103,7 @@ class _BotCardWidgetState extends State<BotCardWidget> {
     for (final k in staleCtrls) {
       _textCtrls.remove(k)?.dispose();
     }
+    _revealedPasswords.removeWhere((k) => !activePasswordNames.contains(k));
   }
 
   @override
@@ -123,6 +128,38 @@ class _BotCardWidgetState extends State<BotCardWidget> {
         return Colors.blueGrey;
       default:
         return AppTheme.brand;
+    }
+  }
+
+  IconData _toneIcon(String tone) {
+    switch (tone) {
+      case 'success':
+        return Icons.check_circle_outline_rounded;
+      case 'warn':
+        return Icons.warning_amber_rounded;
+      case 'danger':
+        return Icons.error_outline_rounded;
+      case 'info':
+        return Icons.info_outline_rounded;
+      default:
+        return Icons.lock_outline_rounded;
+    }
+  }
+
+  String _toneLabel(String tone) {
+    switch (tone) {
+      case 'success':
+        return '操作成功';
+      case 'warn':
+        return '注意事项';
+      case 'danger':
+        return '操作失败';
+      case 'info':
+        return '提示信息';
+      case 'neutral':
+        return '系统回执';
+      default:
+        return '私密回执';
     }
   }
 
@@ -172,7 +209,9 @@ class _BotCardWidgetState extends State<BotCardWidget> {
       final name = (inp['name'] ?? '').toString();
       if (name.isEmpty) continue;
       final type = (inp['type'] ?? 'text').toString();
-      if (_isTextualType(type)) {
+      if (type == 'password') {
+        submitted[name] = _textCtrls[name]?.text ?? _values[name] ?? '';
+      } else if (_isTextualType(type)) {
         submitted[name] = (_textCtrls[name]?.text ?? _values[name] ?? '').trim();
       } else {
         submitted[name] = _values[name] ?? '';
@@ -188,68 +227,97 @@ class _BotCardWidgetState extends State<BotCardWidget> {
         submitted,
       );
       // Clear password fields immediately after submission so secrets don't linger
-      for (final inp in activeInputs) {
-        final name = (inp['name'] ?? '').toString();
-        if ((inp['type'] ?? '').toString() == 'password' && name.isNotEmpty) {
-          _textCtrls[name]?.clear();
-          _values[name] = '';
-          _revealedPasswords.remove(name);
+      void clearPasswords() {
+        for (final inp in activeInputs) {
+          final name = (inp['name'] ?? '').toString();
+          if ((inp['type'] ?? '').toString() == 'password' && name.isNotEmpty) {
+            _textCtrls[name]?.clear();
+            _values[name] = '';
+            _revealedPasswords.remove(name);
+          }
         }
+      }
+      if (mounted) {
+        setState(clearPasswords);
+      } else {
+        clearPasswords();
       }
       final pm = res['private_modal'];
       if (pm is Map<String, dynamic> && mounted) {
         final pmTitle = (pm['title'] ?? '仅自己可见').toString();
         final pmContent = (pm['content'] ?? '').toString();
         final pmCopy = (pm['copy_text'] ?? '').toString();
+        final pmTone = (pm['tone'] ?? 'brand').toString();
+        final pmColor = _accentColor(pmTone);
+        final pmIcon = _toneIcon(pmTone);
+        final pmLabel = _toneLabel(pmTone);
+        final copyPayload = pmCopy.isNotEmpty ? pmCopy : pmContent.trim();
+        var copiedInModal = false;
         await showDialog<void>(
           context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(pmTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: AppTheme.brand.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(999),
+          builder: (ctx) => StatefulBuilder(
+            builder: (ctx, setModalState) => AlertDialog(
+              title: Text(pmTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: pmColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(pmIcon, size: 13, color: pmColor),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              '$pmLabel · 仅自己可见 · 不会写入群聊记录',
+                              style: TextStyle(fontSize: 11, color: pmColor, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    child: const Text(
-                      '仅自己可见 · 不会写入群聊记录',
-                      style: TextStyle(fontSize: 11, color: AppTheme.brand, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Theme.of(ctx).colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: SelectableText(
-                      pmContent,
-                      style: const TextStyle(fontSize: 13, height: 1.5, fontFamily: 'monospace'),
-                    ),
-                  ),
-                ],
+                    if (pmContent.trim().isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Theme.of(ctx).colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: pmColor.withValues(alpha: 0.3)),
+                        ),
+                        child: SelectableText(
+                          pmContent,
+                          style: const TextStyle(fontSize: 13, height: 1.5, fontFamily: 'monospace'),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
+              actions: [
+                if (copyPayload.isNotEmpty)
+                  TextButton.icon(
+                    icon: Icon(copiedInModal ? Icons.check_rounded : Icons.copy_rounded, size: 16),
+                    label: Text(copiedInModal ? '已复制' : (pmCopy.isNotEmpty ? '复制关键信息' : '复制全部')),
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: copyPayload));
+                      if (ctx.mounted) setModalState(() => copiedInModal = true);
+                      app.showToast('已复制到剪贴板');
+                    },
+                  ),
+                FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('我知道了'),
+                ),
+              ],
             ),
-            actions: [
-              TextButton.icon(
-                icon: const Icon(Icons.copy_rounded, size: 16),
-                label: Text(pmCopy.isNotEmpty ? '复制关键信息' : '复制全部'),
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: pmCopy.isNotEmpty ? pmCopy : pmContent));
-                  app.showToast('已复制到剪贴板');
-                },
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('我知道了'),
-              ),
-            ],
           ),
         );
       } else {

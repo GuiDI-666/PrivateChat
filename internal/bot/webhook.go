@@ -40,6 +40,53 @@ func truncateWebhookPayload(body []byte) string {
 	return string(body[:maxBytes])
 }
 
+// redactWebhookLogPayload masks sensitive keys inside payload["inputs"] before persisting
+// delivery logs. It supports both map[string]string and map[string]any, and fails closed
+// (never falls back to unredacted raw body bytes) whenever redactInputKeys is non-empty.
+func redactWebhookLogPayload(cloned map[string]any, rawBody []byte, redactInputKeys []string) string {
+	if len(redactInputKeys) == 0 {
+		return truncateWebhookPayload(rawBody)
+	}
+	logClone := make(map[string]any, len(cloned))
+	for k, v := range cloned {
+		logClone[k] = v
+	}
+	if rawVal, hasInputs := cloned["inputs"]; hasInputs && rawVal != nil {
+		switch m := rawVal.(type) {
+		case map[string]string:
+			redacted := make(map[string]string, len(m))
+			for k, v := range m {
+				redacted[k] = v
+			}
+			for _, rk := range redactInputKeys {
+				if v, exists := redacted[rk]; exists && v != "" {
+					redacted[rk] = "***"
+				}
+			}
+			logClone["inputs"] = redacted
+		case map[string]any:
+			redacted := make(map[string]any, len(m))
+			for k, v := range m {
+				redacted[k] = v
+			}
+			for _, rk := range redactInputKeys {
+				if v, exists := redacted[rk]; exists && v != nil && v != "" {
+					redacted[rk] = "***"
+				}
+			}
+			logClone["inputs"] = redacted
+		default:
+			// Fail closed on unexpected inputs shape so secrets are never logged verbatim
+			logClone["inputs"] = "[redacted]"
+		}
+	}
+	lb, err := json.Marshal(logClone)
+	if err != nil {
+		return `{"_redacted":true,"error":"log_marshal_failed"}`
+	}
+	return truncateWebhookPayload(lb)
+}
+
 // DeliveryFn persists or observes webhook delivery results.
 type DeliveryFn func(res DeliveryResult)
 
@@ -294,33 +341,7 @@ func (e *Engine) DispatchWebhookSync(ctx context.Context, botID int64, event, we
 		res.ErrorMsg = err.Error()
 		return res, nil
 	}
-	if len(redactInputKeys) > 0 {
-		if rawInputs, ok := cloned["inputs"].(map[string]string); ok && len(rawInputs) > 0 {
-			redacted := make(map[string]string, len(rawInputs))
-			for k, v := range rawInputs {
-				redacted[k] = v
-			}
-			for _, rk := range redactInputKeys {
-				if v, exists := redacted[rk]; exists && v != "" {
-					redacted[rk] = "***"
-				}
-			}
-			logClone := make(map[string]any, len(cloned))
-			for k, v := range cloned {
-				logClone[k] = v
-			}
-			logClone["inputs"] = redacted
-			if lb, lErr := json.Marshal(logClone); lErr == nil {
-				res.PayloadJSON = truncateWebhookPayload(lb)
-			} else {
-				res.PayloadJSON = truncateWebhookPayload(body)
-			}
-		} else {
-			res.PayloadJSON = truncateWebhookPayload(body)
-		}
-	} else {
-		res.PayloadJSON = truncateWebhookPayload(body)
-	}
+	res.PayloadJSON = redactWebhookLogPayload(cloned, body, redactInputKeys)
 	start := time.Now()
 	client := e.buildWebhookHTTPClient(4500 * time.Millisecond)
 	callCtx, cancel := context.WithTimeout(ctx, 4500*time.Millisecond)

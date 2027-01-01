@@ -4,6 +4,7 @@ import {
   buildBotCodeSnippet,
   clearPrefixedStorageKeys,
   encodeBotKVKey,
+  resolveBotPrivateModalView,
 } from '../src/utils.ts';
 
 function createMemoryStorage(): Storage {
@@ -60,5 +61,36 @@ describe('botConsole helpers security & snippet hygiene', () => {
     assert.ok(!py.includes('json.dumps({'), 'must not embed JS JSON booleans inside Python expression');
     assert.ok(py.includes('payload = "'), 'must serialize JSON as a valid Python string literal');
     assert.ok(py.includes('.encode("utf-8")'));
+  });
+
+  it('normalizes private_modal tone and guards empty content/copy payloads', () => {
+    const dangerView = resolveBotPrivateModalView({
+      title: '修改失败',
+      content: '数据库繁忙',
+      tone: 'danger',
+    });
+    assert.equal(dangerView.tone, 'danger');
+    assert.equal(dangerView.hasContent, true);
+    assert.equal(dangerView.copyPayload, '数据库繁忙');
+    assert.equal(dangerView.copyButtonLabel, '复制全部');
+
+    const pwdView = resolveBotPrivateModalView({
+      title: '我的飞车账号信息',
+      content: '账号：pc1001\n密码：Ab123456',
+      copy_text: 'Ab123456',
+      tone: 'success',
+    });
+    assert.equal(pwdView.tone, 'success');
+    assert.equal(pwdView.copyPayload, 'Ab123456');
+    assert.equal(pwdView.copyButtonLabel, '复制关键信息');
+
+    const emptyBodyView = resolveBotPrivateModalView({
+      title: '仅标题提示',
+      content: '   ',
+      tone: 'unknown-tone',
+    });
+    assert.equal(emptyBodyView.tone, 'brand');
+    assert.equal(emptyBodyView.hasContent, false);
+    assert.equal(emptyBodyView.copyPayload, '');
   });
 });

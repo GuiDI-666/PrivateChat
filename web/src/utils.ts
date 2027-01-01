@@ -329,3 +329,37 @@ export function resolveAllowCustomServer(envFlag: unknown, isDev: boolean): bool
   // 仅本地 dev 模式默认允许切换测试服务器；正式生产构建默认隐藏并锁定服务器地址
   return Boolean(isDev);
 }
+
+export type BotPrivateModalTone = 'brand' | 'info' | 'success' | 'warn' | 'danger' | 'neutral';
+
+export function resolveBotPrivateModalView(modal: {
+  title?: string;
+  content?: string;
+  copy_text?: string;
+  tone?: string;
+}): {
+  title: string;
+  content: string;
+  hasContent: boolean;
+  copyPayload: string;
+  copyButtonLabel: string;
+  tone: BotPrivateModalTone;
+} {
+  const rawTone = String(modal.tone || '').trim().toLowerCase();
+  const tone: BotPrivateModalTone =
+    rawTone === 'info' || rawTone === 'success' || rawTone === 'warn' || rawTone === 'danger' || rawTone === 'neutral'
+      ? rawTone
+      : 'brand';
+  const rawContent = modal.content || '';
+  const trimmedContent = rawContent.trim();
+  const copyText = (modal.copy_text || '').trim();
+  const copyPayload = copyText || trimmedContent;
+  return {
+    title: (modal.title || '').trim() || '仅自己可见',
+    content: rawContent,
+    hasContent: trimmedContent.length > 0,
+    copyPayload,
+    copyButtonLabel: copyText ? '复制关键信息' : '复制全部',
+    tone,
+  };
+}

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -316,7 +317,10 @@ func SanitizeCard(in *Card, botID int64, prevVersion int, prevID string) (*Card,
 			maxLen = 500
 		}
 		defVal := clampRunes(inp.DefaultValue, maxLen)
-		if typ == "checkbox" {
+		if typ == "password" {
+			// Never allow plaintext password defaults to be persisted in group messages or broadcast
+			defVal = ""
+		} else if typ == "checkbox" {
 			if defVal == "true" || defVal == "1" {
 				defVal = "true"
 			} else {
@@ -460,16 +464,35 @@ func normalizeCardTone(raw string) string {
 func ValidateCardInputs(card *Card, raw map[string]string) (map[string]string, error) {
 	cleaned := make(map[string]string, len(card.Inputs))
 	for _, inp := range card.Inputs {
+		lbl := inp.Label
+		if lbl == "" {
+			lbl = inp.Name
+		}
+		maxLen := inp.MaxLength
+		if maxLen <= 0 || maxLen > 500 {
+			maxLen = 120
+		}
+		if inp.Type == "password" {
+			// Preserve exact user-entered password (no TrimSpace, no default_value fallback, no silent truncation)
+			pwd := ""
+			if raw != nil {
+				pwd = raw[inp.Name]
+			}
+			if inp.Required && pwd == "" {
+				return nil, errors.New("请填写必填项：" + lbl)
+			}
+			if utf8.RuneCountInString(pwd) > maxLen {
+				return nil, fmt.Errorf("%s 长度不能超过 %d 个字符", lbl, maxLen)
+			}
+			cleaned[inp.Name] = pwd
+			continue
+		}
 		val := ""
 		if raw != nil {
 			val = strings.TrimSpace(raw[inp.Name])
 		}
 		if val == "" && inp.Type != "checkbox" {
 			val = inp.DefaultValue
-		}
-		lbl := inp.Label
-		if lbl == "" {
-			lbl = inp.Name
 		}
 		if inp.Type == "checkbox" {
 			checked := val == "true" || val == "1" || val == "on"
@@ -517,10 +540,6 @@ func ValidateCardInputs(card *Card, raw map[string]string) (map[string]string, e
 				return nil, errors.New("请选择有效的群成员：" + lbl)
 			}
 			val = strconv.FormatInt(uid, 10)
-		}
-		maxLen := inp.MaxLength
-		if maxLen <= 0 || maxLen > 500 {
-			maxLen = 120
 		}
 		cleaned[inp.Name] = clampRunes(val, maxLen)
 	}

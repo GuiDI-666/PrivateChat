@@ -16,6 +16,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
+	"privatechat/internal/auth"
 	"privatechat/internal/bot"
 	"privatechat/internal/config"
 	"privatechat/internal/store"
@@ -558,13 +559,23 @@ func TestBotPlatformOpenAPIGovernanceAndInteractiveCards(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("console kv delete failed: %d", code)
 	}
-	// Replay recorded webhook delivery
+	// Replay recorded non-card.action webhook delivery (card.action replay is intentionally blocked for privacy)
 	code, delivList := doJSON(t, c, "GET", fmt.Sprintf("%s/api/bot-console/groups/%d/bots/%d/deliveries", ts.URL, gid, bid), admConsoleTok, nil)
 	if code != 200 || len(delivList["deliveries"].([]any)) == 0 {
 		t.Fatalf("list deliveries for replay failed: %d", code)
 	}
-	firstDeliveryID := int64(delivList["deliveries"].([]any)[0].(map[string]any)["id"].(float64))
-	code, replayRes := doJSON(t, c, "POST", fmt.Sprintf("%s/api/bot-console/groups/%d/bots/%d/deliveries/%d/replay", ts.URL, gid, bid, firstDeliveryID), admConsoleTok, nil)
+	var replayTargetID int64
+	for _, rawD := range delivList["deliveries"].([]any) {
+		dm := rawD.(map[string]any)
+		if dm["event"] != "card.action" {
+			replayTargetID = int64(dm["id"].(float64))
+			break
+		}
+	}
+	if replayTargetID == 0 {
+		t.Fatalf("expected at least one non-card.action delivery to replay")
+	}
+	code, replayRes := doJSON(t, c, "POST", fmt.Sprintf("%s/api/bot-console/groups/%d/bots/%d/deliveries/%d/replay", ts.URL, gid, bid, replayTargetID), admConsoleTok, nil)
 	if code != 200 || replayRes["delivery"].(map[string]any)["success"] != true {
 		t.Fatalf("webhook delivery replay failed: %d %v", code, replayRes)
 	}
@@ -934,5 +945,65 @@ func TestBotCardPasswordRedactionAndPrivateModal(t *testing.T) {
 	msgsJSON, _ := json.Marshal(msgsRes)
 	if strings.Contains(string(msgsJSON), "pc_demo_1001") || strings.Contains(string(msgsJSON), "密码修改成功") {
 		t.Fatalf("privacy leak: private_modal content persisted in group messages: %s", string(msgsJSON))
+	}
+
+	// 5. Console replay MUST reject card.action deliveries (blocks private_modal leak via response_preview and redacted password replay)
+	cfg2Key := "pcck_srv_test_replay_guard_0123456789abcdef"
+	srv.botConsoleKeyHash = auth.HashToken(cfg2Key)
+	code, authSrv := doJSON(t, c, "POST", ts.URL+"/api/bot-console/auth", "", map[string]string{"key": cfg2Key})
+	if code != 200 {
+		t.Fatalf("bot-console server auth failed: %d %v", code, authSrv)
+	}
+	srvConsoleTok := authSrv["console_token"].(string)
+	deliveryRowID := int64(delivList[0].(map[string]any)["id"].(float64))
+	code, replayRes := doJSON(t, c, "POST", fmt.Sprintf("%s/api/bot-console/groups/%d/bots/%d/deliveries/%d/replay", ts.URL, gid, bid, deliveryRowID), srvConsoleTok, nil)
+	if code != http.StatusForbidden || replayRes["error"] != "REPLAY_FORBIDDEN" {
+		t.Fatalf("expected 403 REPLAY_FORBIDDEN for card.action replay, got %d %v", code, replayRes)
+	}
+
+	// 6. Defense-in-depth: redactReplayResponsePreview strips any private_modal field
+	redactedPreview := redactReplayResponsePreview([]byte(`{"toast":"ok","private_modal":{"title":"秘密","content":"初始密码Ab123456","copy_text":"Ab123456"}}`))
+	if strings.Contains(redactedPreview, "Ab123456") || !strings.Contains(redactedPreview, `"[redacted]"`) {
+		t.Fatalf("expected private_modal redacted from replay preview, got: %s", redactedPreview)
+	}
+
+	// 7. QQ Speed bot compatibility: optional password (max_length=32) allows empty submit for view_pwd, rejects >32 chars without silent truncation
+	code, qqCardRes := doJSON(t, c, "POST", ts.URL+"/api/bot/v1/send_card", botTok, map[string]any{
+		"title": "QQ飞车 · 账号自助服务",
+		"inputs": []map[string]any{
+			{"name": "account_name", "label": "自定义登录账号", "type": "text", "max_length": 20},
+			{"name": "role_uin", "label": "老号角色Uin", "type": "number", "min": 1, "max": 999999999},
+			{"name": "password", "label": "游戏密码", "type": "password", "max_length": 32, "default_value": "MustBeStripped"},
+		},
+		"actions": []map[string]any{
+			{"id": "acc_view_pwd", "label": "查看我的密码", "style": "default", "type": "callback", "value": "view_pwd"},
+			{"id": "acc_change_pwd", "label": "修改游戏密码", "style": "danger", "type": "callback", "value": "change_pwd"},
+		},
+	})
+	if code != http.StatusCreated {
+		t.Fatalf("qqspeed-style send_card failed: %d %v", code, qqCardRes)
+	}
+	qqMsgMeta, _ := qqCardRes["message"].(map[string]any)["meta_json"].(string)
+	if strings.Contains(qqMsgMeta, "MustBeStripped") {
+		t.Fatalf("password default_value leaked into card meta_json: %s", qqMsgMeta)
+	}
+	qqCardMsgID := int64(qqCardRes["message"].(map[string]any)["id"].(float64))
+
+	// Empty password on optional field succeeds (view_pwd)
+	code, viewRes := doJSON(t, c, "POST", fmt.Sprintf("%s/api/groups/%d/messages/%d/card-action", ts.URL, gid, qqCardMsgID), tokMem, map[string]any{
+		"action_id": "acc_view_pwd",
+		"inputs":    map[string]string{"password": ""},
+	})
+	if code != 200 || viewRes["private_modal"] == nil {
+		t.Fatalf("qqspeed acc_view_pwd with empty password failed: %d %v", code, viewRes)
+	}
+
+	// Overlong password (>32) explicitly rejected instead of silently truncated
+	code, overRes := doJSON(t, c, "POST", fmt.Sprintf("%s/api/groups/%d/messages/%d/card-action", ts.URL, gid, qqCardMsgID), tokMem, map[string]any{
+		"action_id": "acc_change_pwd",
+		"inputs":    map[string]string{"password": strings.Repeat("x", 33)},
+	})
+	if code != http.StatusBadRequest || overRes["error"] != "INVALID_INPUT" {
+		t.Fatalf("expected 400 INVALID_INPUT for 33-char password, got %d %v", code, overRes)
 	}
 }

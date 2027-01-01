@@ -1,7 +1,7 @@
 name: privatechat_mobile
 description: "PrivateChat 原生移动端（Android / iOS）"
 publish_to: 'none'
-version: 1.8.2+31
+version: 1.8.3+32
 
 environment:
   sdk: ^3.14.3

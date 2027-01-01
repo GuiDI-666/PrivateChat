@@ -123,6 +123,10 @@ func (s *Server) handleBotConsoleReplayDelivery(w http.ResponseWriter, r *http.R
 		writeError(w, http.StatusNotFound, "NOT_FOUND", "未找到该条投递记录")
 		return
 	}
+	if orig.Event == "card.action" {
+		writeError(w, http.StatusForbidden, "REPLAY_FORBIDDEN", "出于安全与隐私保护，互动卡片回调（card.action）不支持从后台重放")
+		return
+	}
 	payload := map[string]any{
 		"event":    orig.Event,
 		"group_id": gid,
@@ -151,9 +155,29 @@ func (s *Server) handleBotConsoleReplayDelivery(w http.ResponseWriter, r *http.R
 		},
 	}
 	if sess.Scope == "server" {
-		out["response_preview"] = clampRunesText(string(respBody), 400)
+		out["response_preview"] = redactReplayResponsePreview(respBody)
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// redactReplayResponsePreview strips any ephemeral private_modal payload before returning
+// a bounded response preview to server console operators.
+func redactReplayResponsePreview(respBody []byte) string {
+	trimmed := strings.TrimSpace(string(respBody))
+	if trimmed == "" {
+		return ""
+	}
+	var obj map[string]any
+	if json.Unmarshal(respBody, &obj) == nil && obj != nil {
+		if _, hasPM := obj["private_modal"]; hasPM {
+			obj["private_modal"] = "[redacted]"
+			if sanitized, err := json.Marshal(obj); err == nil {
+				return clampRunesText(string(sanitized), 400)
+			}
+			return "[redacted]"
+		}
+	}
+	return clampRunesText(trimmed, 400)
 }
 
 func (s *Server) handleBotConsoleSendTestCard(w http.ResponseWriter, r *http.Request) {

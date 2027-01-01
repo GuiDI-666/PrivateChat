@@ -2,6 +2,31 @@
 
 本项目遵循语义化版本号规范，服务端、Windows PC 桌面端与 Android 移动端同步演进。
 
+## [v3.17.3] — 2027-01-01（互动卡片密码与私密回执安全加固及跨端一致性修复）
+
+> **组件版本**：Server `v3.17.3` · Desktop / Web `v3.16.5` · Mobile `v1.8.3+32`
+
+### 安全加固与修复
+- **阻断 `/bot-console` 重放旁路泄露 `private_modal`**：禁止通过控制台重放 `card.action` 投递事件（返回 `403 REPLAY_FORBIDDEN`），并在 `response_preview` 中额外剥离 `private_modal` 字段，防止管理员重放用户卡片操作回显敏感回执或覆盖脱敏口令；控制台派发日志 UI 同步标记禁用。
+- **密码输入强校验与防明文默认值**：`SanitizeCard` 强制清空 `password` 类型字段的 `default_value` 防止明文写入群消息；`ValidateCardInputs` 与移动端保留用户原样密码空格且超长直接返回 `400 INVALID_INPUT`（不再静默截断）。
+- **Webhook 脱敏升级为 Fail-Closed**：`redactWebhookLogPayload` 同时兼容 `map[string]string` 与 `map[string]any`，异常结构或序列化失败时绝不回退原始明文请求体。
+- **跨端弹窗体验与状态隔离补齐**：抽出独立 `BotCardPrivateModal` 组件；Web 与 Android 双端完整接入 `private_modal.tone`（`brand/info/success/warn/danger/neutral`）语义色与图标、空内容/空复制保护；修复 Web 端切群未清理弹窗与异步串弹竞态，统一双端“仅成功提交后清空密码”；卡片原地更新同步清理失效密码显隐态。
+- **开源 Release 兼容修复**：`.github/workflows/release.yml` 公开构建显式注入 `VITE_ALLOW_CUSTOM_SERVER=true`，避免开源通用安装包被锁定在本地地址。
+
+## [v3.17.2] — 2027-01-01（互动卡片密码掩码输入与仅自己可见私密回执）
+
+> **组件版本**：Server `v3.17.2` · Desktop / Web `v3.16.4` · Mobile `v1.8.2+31`
+
+- 互动卡片新增第 7 类输入控件 `password`（掩码输入 + 显隐切换 + 提交自动清空 + Webhook 投递日志脱敏为 `"***"`）；
+- 新增 `card.action` 同步响应字段 `private_modal`（仅点击者本人弹窗可见、不落盘不广播，老客户端优雅回退 `toast`）。
+
+## [v3.17.1] — 2026-12-30（正式版服务器地址锁定与 PC 桌面外链修复）
+
+> **组件版本**：Server `v3.17.1` · Desktop / Web `v3.16.3` · Mobile `v1.8.1+30`
+
+- PC 桌面端（`v3.16.2`）接入 Windows 原生 `ShellExecuteW` 浏览器唤起能力并置顶群大模型入口；
+- PC / Android 正式版默认隐藏登录页服务器切换并锁定编译期默认地址，保留本地开发与显式环境变量切换能力。
+
 ## [v3.17.0] — 2026-12-30（首个完整公开开源里程碑）
 
 > **组件版本**：Server `v3.17.0` · Desktop / Web `v3.16.0` · Mobile `v1.8.0`

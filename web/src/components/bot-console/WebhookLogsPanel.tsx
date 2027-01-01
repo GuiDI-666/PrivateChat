@@ -177,15 +177,25 @@ export const WebhookLogsPanel: React.FC<WebhookLogsPanelProps> = ({ groupId, bot
                       </td>
                       <td className="py-2 px-3 text-right">
                         {bot.webhook_url && (
-                          <button
-                            type="button"
-                            className="btn-ghost text-[11px] py-1 px-2 inline-flex items-center gap-1"
-                            disabled={busyId !== null}
-                            onClick={() => replay(d)}
-                          >
-                            <RotateCcw size={11} />
-                            {busyId === d.id ? '重放中…' : '重放'}
-                          </button>
+                          d.event === 'card.action' ? (
+                            <span
+                              className="inline-block text-[10.5px] px-2 py-0.5 rounded"
+                              style={{ background: 'var(--bg-input)', color: 'var(--text-muted)' }}
+                              title="互动卡片回调涉及点击者隐私与脱敏口令，禁止从控制台重放"
+                            >
+                              隐私保护禁重放
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn-ghost text-[11px] py-1 px-2 inline-flex items-center gap-1"
+                              disabled={busyId !== null}
+                              onClick={() => replay(d)}
+                            >
+                              <RotateCcw size={11} />
+                              {busyId === d.id ? '重放中…' : '重放'}
+                            </button>
+                          )
                         )}
                       </td>
                     </tr>

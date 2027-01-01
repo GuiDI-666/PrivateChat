@@ -49,6 +49,9 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Build Web dist
         working-directory: web
+        env:
+          # Open-source public releases allow users to configure their own self-hosted server URL on the login screen
+          VITE_ALLOW_CUSTOM_SERVER: "true"
         run: npm ci && npm run build
       - uses: actions/setup-go@v5
         with:

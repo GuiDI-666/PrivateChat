@@ -131,6 +131,70 @@ void main() {
     expect(find.text('竞速'), findsOneWidget);
   });
 
+  testWidgets('BotCardWidget masks password input, ignores default_value, and toggles visibility', (tester) async {
+    final app = AppState();
+    addTearDown(app.dispose);
+
+    final pwdCard = <String, dynamic>{
+      'id': 'card_pwd_1',
+      'title': 'QQ飞车 · 账号自助服务',
+      'theme': 'brand',
+      'inputs': [
+        {
+          'name': 'password',
+          'label': '游戏密码',
+          'type': 'password',
+          'placeholder': '输入密码',
+          'default_value': 'ShouldBeIgnored',
+          'max_length': 32,
+        },
+      ],
+      'actions': [
+        {'id': 'acc_change_pwd', 'label': '修改游戏密码', 'style': 'danger', 'type': 'callback'},
+      ],
+      'version': 1,
+    };
+
+    await tester.pumpWidget(
+      AppStateScope(
+        notifier: app,
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: BotCardWidget(
+                groupId: 1,
+                messageId: 103,
+                card: pwdCard,
+                isGroupAdmin: false,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final pwdFieldFinder = find.byType(TextField);
+    expect(pwdFieldFinder, findsOneWidget);
+    var field = tester.widget<TextField>(pwdFieldFinder);
+    expect(field.obscureText, isTrue);
+    expect(field.enableSuggestions, isFalse);
+    expect(field.autocorrect, isFalse);
+    expect(field.controller?.text, isEmpty);
+
+    // Toggle reveal -> obscureText becomes false
+    await tester.tap(find.byIcon(Icons.visibility_outlined));
+    await tester.pump();
+    field = tester.widget<TextField>(pwdFieldFinder);
+    expect(field.obscureText, isFalse);
+
+    // Toggle hide -> obscureText returns to true
+    await tester.tap(find.byIcon(Icons.visibility_off_outlined));
+    await tester.pump();
+    field = tester.widget<TextField>(pwdFieldFinder);
+    expect(field.obscureText, isTrue);
+  });
+
   test('messagePreviewText and markdown export support interactive bot cards', () {
     const cardMsg = ChatMessage(
       id: 9,

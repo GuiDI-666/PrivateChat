@@ -212,7 +212,7 @@ PrivateChat 机器人采用**单群严格隔离**架构：每个外部机器人�
       "url": "https://example.com/docs"
     }
   ],
-  "footer": "支持 text / textarea / number / select / member_select / checkbox 6 类输入组件",
+  "footer": "支持 text / password / textarea / number / select / member_select / checkbox 7 类输入组件",
   "status_text": "",
   "disabled": false
 }
@@ -223,7 +223,7 @@ PrivateChat 机器人采用**单群严格隔离**架构：每个外部机器人�
   - `text`：单行文本输入（`max_length` 默认 120，上限 500）
   - `textarea`：多行文本输入（`max_length` 默认 300，上限 500）
   - `number`：整数输入（支持 `min`、`max`、`step`，服务端强校验范围）
-  - `password`：单行密码掩码输入（客户端掩码显示、提交后自动清空；**服务端派发日志自动脱敏为 `"***"`，绝不落盘明文密码**）
+  - `password`：单行密码掩码输入（客户端掩码显示、成功提交后自动清空；**服务端禁止预设 `default_value`、保留用户原样空格且超长直接返回 400 不静默截断；派发日志自动 Fail-Closed 脱敏为 `"***"`，绝不落盘明文密码**）
   - `select`：下拉单选（1–20 个选项，服务端校验选项合法性）
   - `member_select`：群成员选择器（客户端自动拉取当前群成员列表，回传目标成员 `user_id` 字符串；**服务端强制校验目标成员属于当前群聊，防跨群越权**）
   - `checkbox`：勾选框（回传 `"true"` / `"false"`，支持 `required: true` 强制勾选）
@@ -267,7 +267,7 @@ PrivateChat 机器人采用**单群严格隔离**架构：每个外部机器人�
   }
   ```
   - `card` 会自动原地刷新该卡片并向全群推送 `card.updated`；
-  - `private_modal` **仅通过本次 HTTP 响应直返给点击者本人弹出显示**，绝不写入数据库，也不向其他群成员广播（适用于自助注册、查看/修改密码等敏感回执场景；老版本客户端自动优雅回退为 `toast`）。
+  - `private_modal` **仅通过本次 Webhook 同步 HTTP 响应直返给点击者本人弹出显示**（纯 WebSocket 机器人暂不支持），支持 `brand / info / success / warn / danger / neutral` 语义色调；绝不写入数据库，也不向其他群成员广播（老版本客户端自动优雅回退为 `toast`）；出于隐私保护，管理控制台派发日志禁止重放 `card.action` 回调。
 - **WS / 异步更新**：也可随时调用 `PATCH /api/bot/v1/cards/{message_id}` 或通过 WS 发送 `update_card` 帧完成原地刷新。
 
 ---

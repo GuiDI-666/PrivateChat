@@ -397,7 +397,7 @@ export const CardBuilderPanel: React.FC<CardBuilderPanelProps> = ({
               {/* Form Inputs */}
               <div className="rounded-xl p-3 border space-y-2" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-subtle)' }}>
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold">表单输入组件（inputs，支持 6 种类型）</span>
+                  <span className="font-semibold">表单输入组件（inputs，支持 7 种类型）</span>
                   <button
                     type="button"
                     className="btn-ghost text-[11px] py-0.5 px-2 inline-flex items-center gap-1"

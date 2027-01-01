@@ -61,7 +61,9 @@ function renderCardMarkdown(text: string): React.ReactNode {
 function initInputValues(card: BotCard): Record<string, string> {
   const init: Record<string, string> = {};
   (card.inputs || []).forEach((inp) => {
-    if (inp.type === 'checkbox') {
+    if (inp.type === 'password') {
+      init[inp.name] = '';
+    } else if (inp.type === 'checkbox') {
       init[inp.name] = inp.default_value === 'true' || inp.default_value === '1' ? 'true' : 'false';
     } else if (inp.type === 'select') {
       init[inp.name] = inp.default_value || inp.options?.[0]?.value || '';
@@ -77,7 +79,7 @@ interface BotCardMessageProps {
   isGroupAdmin: boolean;
   groupMembers?: GroupMember[];
   resolveImageURL?: (url: string) => string;
-  onAction: (actionId: string, inputs: Record<string, string>) => Promise<void>;
+  onAction: (actionId: string, inputs: Record<string, string>) => Promise<boolean | void>;
   onRunCommand?: (cmd: string) => void;
   onPreviewImage?: (fullUrl: string) => void;
 }
@@ -102,6 +104,9 @@ export const BotCardMessage: React.FC<BotCardMessageProps> = React.memo(
     // Reconcile inputs cleanly whenever card ID, version, or input schema updates (drops stale keys & invalid select values)
     useEffect(() => {
       const defaults = initInputValues(card);
+      const activePasswordNames = new Set(
+        (card.inputs || []).filter((inp) => inp.type === 'password').map((inp) => inp.name),
+      );
       setValues((prev) => {
         const next: Record<string, string> = {};
         (card.inputs || []).forEach((inp) => {
@@ -115,6 +120,13 @@ export const BotCardMessage: React.FC<BotCardMessageProps> = React.memo(
           } else {
             next[inp.name] = defaults[inp.name];
           }
+        });
+        return next;
+      });
+      setRevealedPasswords((prev) => {
+        const next: Record<string, boolean> = {};
+        activePasswordNames.forEach((name) => {
+          if (prev[name]) next[name] = true;
         });
         return next;
       });
@@ -147,17 +159,19 @@ export const BotCardMessage: React.FC<BotCardMessageProps> = React.memo(
       if (act.type === 'callback') {
         setBusyActionId(act.id);
         try {
-          await onAction(act.id, values);
-          const pwdNames = (card.inputs || []).filter((i) => i.type === 'password').map((i) => i.name);
-          if (pwdNames.length > 0) {
-            setValues((prev) => {
-              const next = { ...prev };
-              pwdNames.forEach((k) => {
-                next[k] = '';
+          const ok = await onAction(act.id, values);
+          if (ok !== false) {
+            const pwdNames = (card.inputs || []).filter((i) => i.type === 'password').map((i) => i.name);
+            if (pwdNames.length > 0) {
+              setValues((prev) => {
+                const next = { ...prev };
+                pwdNames.forEach((k) => {
+                  next[k] = '';
+                });
+                return next;
               });
-              return next;
-            });
-            setRevealedPasswords({});
+              setRevealedPasswords({});
+            }
           }
         } finally {
           setBusyActionId(null);
@@ -421,6 +435,8 @@ export const BotCardMessage: React.FC<BotCardMessageProps> = React.memo(
                           name={inp.name}
                           type={revealedPasswords[inp.name] ? 'text' : 'password'}
                           autoComplete="off"
+                          autoCorrect="off"
+                          autoCapitalize="none"
                           spellCheck={false}
                           className="pc-input py-1.5 pr-8 text-xs"
                           value={values[inp.name] ?? ''}
@@ -431,6 +447,7 @@ export const BotCardMessage: React.FC<BotCardMessageProps> = React.memo(
                         />
                         <button
                           type="button"
+                          aria-pressed={Boolean(revealedPasswords[inp.name])}
                           aria-label={revealedPasswords[inp.name] ? '隐藏密码' : '显示密码'}
                           onClick={() =>
                             setRevealedPasswords((p) => ({ ...p, [inp.name]: !p[inp.name] }))
